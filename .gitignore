@@ -1,0 +1,38 @@
+# Dependencies and generated output
+node_modules/
+dist/
+.angular/
+coverage/
+out-tsc/
+tmp/
+
+# Local environment and secrets
+.env
+.env.*
+!.env.example
+secrets/
+*.pem
+*.key
+
+# Logs and local data
+*.log
+npm-debug.log*
+yarn-error.log*
+*.sql.dump
+*.sql.gz
+*.dump
+*.dump.sql
+*.backup.sql
+*.sql.bak
+*.bak
+*.db
+*.sqlite
+*.sqlite3
+database/backups/
+
+# Editors and operating systems
+.idea/
+.history/
+.sass-cache/
+.DS_Store
+Thumbs.db

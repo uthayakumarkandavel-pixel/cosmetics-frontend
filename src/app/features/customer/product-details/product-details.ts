@@ -1,0 +1,57 @@
+import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { catchError, finalize, map, of, switchMap } from 'rxjs';
+import { ProductService } from '../../../core/services/product.service';
+import { CartService } from '../../../core/services/cart.service';
+import { Product, ProductVariant } from '../../../core/models/commerce.models';
+import { ProductCard } from '../../../shared/components/product-card/product-card';
+
+@Component({ selector: 'app-product-details', imports: [RouterLink, ProductCard], templateUrl: './product-details.html', styleUrl: './product-details.scss', changeDetection: ChangeDetectionStrategy.OnPush })
+export class ProductDetails {
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly productService = inject(ProductService);
+  readonly cart = inject(CartService);
+  readonly product = signal<Product | undefined>(undefined);
+  readonly selectedVariant = signal<ProductVariant | undefined>(undefined);
+  readonly quantity = signal(1);
+  readonly activeImage = signal(0);
+  readonly related = signal<Product[]>([]);
+  readonly loading = signal(true);
+
+  constructor() {
+    this.route.paramMap.pipe(
+      switchMap((params) => {
+        this.loading.set(true);
+        return this.productService.getProduct(params.get('slug') ?? '').pipe(
+          switchMap((product) => product
+            ? this.productService.getProducts({ category: product.category }).pipe(map((products) => ({ product, related: products.filter((item) => item.id !== product.id).slice(0, 4) })))
+            : of({ product: undefined, related: [] as Product[] })),
+          catchError(() => of({ product: undefined, related: [] as Product[] })),
+          finalize(() => this.loading.set(false)),
+        );
+      }),
+      takeUntilDestroyed(this.destroyRef),
+    ).subscribe(({ product, related }) => {
+      this.product.set(product);
+      this.selectedVariant.set(product?.variants.find((variant) => variant.available));
+      this.quantity.set(1);
+      this.activeImage.set(0);
+      this.related.set(related);
+    });
+  }
+
+  selectVariant(variant: ProductVariant): void { if (variant.available) this.selectedVariant.set(variant); }
+  changeQuantity(amount: number): void { const stock = this.product()?.stock ?? 1; this.quantity.update((value) => Math.max(1, Math.min(stock, value + amount))); }
+  addToCart(buyNow = false): void {
+    const product = this.product();
+    const variant = this.selectedVariant();
+    if (!product || !variant) return;
+    this.cart.add(product, variant, this.quantity()).subscribe({
+      next: () => { if (buyNow) void this.router.navigate(['/checkout']); },
+      error: () => undefined,
+    });
+  }
+}

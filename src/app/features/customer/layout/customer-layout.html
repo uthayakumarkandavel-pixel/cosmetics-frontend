@@ -1,0 +1,42 @@
+@if(settings()?.announcement; as announcement){<div class="announcement">{{ announcement }}</div>}
+<header class="header">
+  <div class="header__main container">
+    <button class="icon-button menu-button" type="button" (click)="toggleMenu()" [attr.aria-expanded]="menuOpen()" aria-label="Toggle menu">
+      <span></span><span></span><span></span>
+    </button>
+    <a class="brand" routerLink="/" aria-label="Velora Beauty home">VELORA <small>BEAUTY</small></a>
+    <div class="header__actions">
+      <button class="icon-button search-button" type="button" (click)="searchOpen.update(v => !v)" aria-label="Search">
+        <span aria-hidden="true">⌕</span>
+      </button>
+      <a class="icon-link" routerLink="/account" aria-label="Account"><span aria-hidden="true">○</span><span class="icon-label">{{ authState.customer()?.name || 'Account' }}</span></a>
+      <a class="icon-link bag-link" routerLink="/cart" aria-label="Shopping bag"><span aria-hidden="true">□</span><span class="icon-label">Bag</span><b>{{ cart.itemCount() }}</b></a>
+    </div>
+  </div>
+  @if (searchOpen()) {
+    <form class="header__search container" (ngSubmit)="submitSearch()">
+      <label class="sr-only" for="site-search">Search products</label>
+      <input id="site-search" name="search" type="search" [value]="searchQuery()" (input)="searchQuery.set($any($event.target).value)" placeholder="Search makeup, skincare and more">
+      <button type="submit">Search</button>
+    </form>
+  }
+  <nav class="category-nav" [class.category-nav--open]="menuOpen()" aria-label="Main navigation">
+    <div class="category-nav__inner container">
+      <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{exact:true}" (click)="closeMenu()">New in</a>
+      @for(category of categories();track category.slug){<a routerLink="/products" [queryParams]="{category:category.name}" (click)="closeMenu()">{{ category.name }}</a>}
+      <a routerLink="/products" [queryParams]="{sort:'bestseller'}" (click)="closeMenu()">Best sellers</a>
+      @for(catalogue of externalCatalogues();track catalogue.id){<a [href]="catalogue.url" target="_blank" rel="noopener noreferrer" (click)="closeMenu()">{{ catalogue.name }}</a>}
+    </div>
+  </nav>
+</header>
+@if(apiError.message();as error){<div class="api-alert container" role="alert"><span>{{ error }}</span><button type="button" (click)="apiError.clear()" aria-label="Dismiss message">×</button></div>}
+<main class="page-shell"><router-outlet /></main>
+<footer class="footer">
+  <div class="footer__main container">
+    <section><h2>VELORA BEAUTY</h2><p>Thoughtful beauty for everyday rituals.</p></section>
+    <section><h3>Shop</h3>@for(category of categories();track category.slug){<a routerLink="/products" [queryParams]="{category:category.name}">{{ category.name }}</a>}<a routerLink="/products">All products</a></section>
+    <section><h3>Customer care</h3><a routerLink="/account">My account</a><a routerLink="/cart">My bag</a><a href="#delivery">Delivery & returns</a></section>
+    <section><h3>Stay connected</h3><p>Instagram &nbsp; Facebook &nbsp; Pinterest</p></section>
+  </div>
+  <div class="footer__bottom container"><span>© 2026 Velora Beauty</span><span>Demo store</span></div>
+</footer>

@@ -1,0 +1,40 @@
+<section class="account container">
+  @if (authState.isAuthenticated()) {
+    <div class="account__dashboard">
+      <header class="account__welcome"><div><p>YOUR VELORA ACCOUNT</p><h1>Hello, {{ authState.customer()?.name }}</h1></div><button type="button" (click)="logout()">Sign out</button></header>
+      <section class="account__section"><h2>Order history</h2>
+        @if (orders().length) {<div class="account__orders">@for (order of orders(); track order.id) {<article><div><strong>{{ order.orderNumber }}</strong><small>{{ order.createdAt | date:'mediumDate' }} · {{ order.status }}</small></div><strong>₹{{ order.total }}</strong></article>}</div>}
+        @else {<p class="account__empty">No orders yet.</p>}
+      </section>
+      <section class="account__section"><h2>Saved addresses</h2>
+        @if (addresses().length) {<div class="address-list">@for (address of addresses(); track address.id) {<article><div><strong>{{ address.fullName }} @if(address.isDefault){<small>Default</small>}</strong><p>{{ address.address }}, {{ address.city }}, {{ address.state }} {{ address.pinCode }}</p><p>{{ address.phone }}</p></div><div><button type="button" (click)="editAddress(address)">Edit</button><button type="button" (click)="deleteAddress(address.id)">Remove</button></div></article>}</div>}
+        @else {<p class="account__empty">Add an address for faster checkout.</p>}
+        <form class="address-form" [formGroup]="addressForm" (ngSubmit)="saveAddress()" novalidate>
+          <h3>{{ editingAddressId() ? 'Edit address' : 'Add address' }}</h3>
+          <div class="address-form__grid">
+            <label>Full name<input formControlName="fullName" autocomplete="name"></label>
+            <label>Mobile number<input formControlName="phone" inputmode="tel" autocomplete="tel"></label>
+            <label>Email (optional)<input formControlName="email" type="email" autocomplete="email"></label>
+            <label>PIN code<input formControlName="pinCode" inputmode="numeric" autocomplete="postal-code"></label>
+            <label class="address-form__wide">Address<textarea formControlName="address" rows="2" autocomplete="street-address"></textarea></label>
+            <label>City<input formControlName="city" autocomplete="address-level2"></label>
+            <label>State<input formControlName="state" autocomplete="address-level1"></label>
+          </div>
+          <label class="default-address"><input type="checkbox" formControlName="isDefault"> Set as default address</label>
+          <div><button class="submit" type="submit">{{ editingAddressId() ? 'Update address' : 'Save address' }}</button>@if(editingAddressId()){<button type="button" (click)="resetAddressForm()">Cancel</button>}</div>
+        </form>
+      </section>
+    </div>
+  } @else {
+    <div class="account__intro"><p>VELORA BEAUTY</p><h1>Welcome to your beauty account</h1><span>Track orders and keep your beauty essentials close.</span></div>
+    <div class="account__panel">
+      <div class="account__tabs"><button type="button" [class.active]="mode() === 'login'" (click)="setMode('login')">Login</button><button type="button" [class.active]="mode() === 'register'" (click)="setMode('register')">Register</button></div>
+      @if (mode() === 'login') {
+        <form [formGroup]="loginForm" (ngSubmit)="login()" novalidate><label>Email or mobile number<input formControlName="identifier" autocomplete="username"></label><label>Password<div class="password"><input [type]="showPassword() ? 'text' : 'password'" formControlName="password" autocomplete="current-password"><button type="button" (click)="showPassword.update(v => !v)" [attr.aria-label]="showPassword() ? 'Hide password' : 'Show password'">{{ showPassword() ? 'Hide' : 'Show' }}</button></div></label><button class="submit" type="submit" [disabled]="accountLoading()">{{ accountLoading() ? 'Signing in…' : 'Login' }}</button></form>
+      } @else {
+        <form [formGroup]="registerForm" (ngSubmit)="register()" novalidate><label>Full name<input formControlName="name" autocomplete="name"></label><label>Email<input formControlName="email" type="email" autocomplete="email"></label><label>Mobile number<input formControlName="phone" inputmode="tel" autocomplete="tel"></label><label>Password<div class="password"><input [type]="showPassword() ? 'text' : 'password'" formControlName="password" autocomplete="new-password"><button type="button" (click)="showPassword.update(v => !v)" [attr.aria-label]="showPassword() ? 'Hide password' : 'Show password'">{{ showPassword() ? 'Hide' : 'Show' }}</button></div></label><label>Confirm password<div class="password"><input [type]="showConfirmPassword() ? 'text' : 'password'" formControlName="confirmPassword" autocomplete="new-password"><button type="button" (click)="showConfirmPassword.update(v => !v)" [attr.aria-label]="showConfirmPassword() ? 'Hide password' : 'Show password'">{{ showConfirmPassword() ? 'Hide' : 'Show' }}</button></div></label>@if(registerForm.errors?.['passwordMismatch']){<small class="mismatch">Passwords do not match</small>}<button class="submit" type="submit" [disabled]="accountLoading()">{{ accountLoading() ? 'Creating account…' : 'Create account' }}</button></form>
+      }
+    </div>
+  }
+  @if (notice()) {<p class="notice" role="status">{{ notice() }}</p>}
+</section>

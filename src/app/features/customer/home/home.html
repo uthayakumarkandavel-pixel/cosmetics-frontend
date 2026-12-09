@@ -1,0 +1,70 @@
+<section class="hero" [class.hero--slide-two]="activeSlide() === 1">
+  @if (activeBanner(); as banner) {
+    <div class="hero__content">
+      <p>THE EVERYDAY EDIT</p>
+      <h1>{{ banner.title }}</h1>
+      @if (banner.subtitle) { <span>{{ banner.subtitle }}</span> }
+      <a class="button button--light" [href]="banner.linkUrl || '/products'">Shop the collection</a>
+    </div>
+    @if (banner.image) { <div class="hero__visual"><img [src]="banner.image" [alt]="banner.title" fetchpriority="high" width="700" height="520"></div> }
+    @if (banners().length > 1) {
+      <div class="hero__controls" aria-label="Promotional banners">
+        @for (item of banners(); track item.id; let index = $index) {
+          <button type="button" [class.active]="activeSlide() === index" (click)="setSlide(index)" [attr.aria-label]="'Show promotion ' + (index + 1)"></button>
+        }
+      </div>
+    }
+  } @else if (loading()) {
+    <div class="hero__content"><p>VELORA BEAUTY</p><h1>Discover your next ritual.</h1><span>Loading featured collection…</span></div>
+  } @else {
+    <div class="hero__content"><p>VELORA BEAUTY</p><h1>Explore the collection.</h1><span>Browse makeup, skincare and everyday essentials.</span><a class="button button--light" routerLink="/products">Shop all products</a></div>
+  }
+</section>
+
+@if (loadFailed()) {
+  <div class="container empty-state" role="alert">
+    <p>Some shop content could not be loaded. Check your connection and try again.</p>
+    <button type="button" (click)="retry()">Retry</button>
+  </div>
+}
+
+<section class="section container">
+  <div class="section__heading"><div><p>EXPLORE</p><h2>Shop by category</h2></div><a routerLink="/products">View all</a></div>
+  <div class="category-grid">
+    @for (category of categories(); track category.slug) {
+      <a class="category-card" [routerLink]="['/products']" [queryParams]="{category:category.name}">
+        <img [src]="category.image" [alt]="category.name" loading="lazy" width="420" height="520">
+        <span>{{ category.name }}</span>
+      </a>
+    }
+  </div>
+  @if (!loading() && categories().length === 0) { <p class="empty-state">No categories are available right now.</p> }
+</section>
+
+<section class="section product-section container">
+  <div class="section__heading"><div><p>THE BEAUTY EDIT</p><h2>Best sellers</h2></div><a routerLink="/products" [queryParams]="{sort:'bestseller'}">Shop best sellers</a></div>
+  <div class="product-grid">
+    @for (product of featured(); track product.id) { <app-product-card [product]="product" /> }
+    @empty { @if (loading()) { <p>Loading best sellers…</p> } @else { <p>No featured products are available.</p> } }
+  </div>
+</section>
+
+@if (featuredCollection(); as product) {
+  <section class="collection-banner container">
+    <div><p>FEATURED PRODUCT</p><h2>{{ product.name }}</h2><p>{{ product.description }}</p><a [routerLink]="['/products', product.slug]">Explore product</a></div>
+    <img [src]="product.image" [alt]="product.name" loading="lazy" width="700" height="500">
+  </section>
+}
+
+<section class="section product-section container">
+  <div class="section__heading"><div><p>JUST LANDED</p><h2>New arrivals</h2></div><a routerLink="/products" [queryParams]="{sort:'new'}">View new arrivals</a></div>
+  <div class="product-grid">
+    @for (product of newArrivals(); track product.id) { <app-product-card [product]="product" /> }
+    @empty { @if (loading()) { <p>Loading new arrivals…</p> } @else { <p>No new arrivals are available.</p> } }
+  </div>
+</section>
+
+<section class="concerns container">
+  <p>SHOP YOUR ROUTINE</p><h2>By concern</h2>
+  <div>@for(concern of concerns();track concern){<a routerLink="/products" [queryParams]="{concern}">{{ concern }}</a>}</div>
+</section>
