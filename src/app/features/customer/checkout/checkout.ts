@@ -8,8 +8,17 @@ import { CustomerService } from '../../../core/services/customer.service';
 import { StorefrontService } from '../../../core/services/storefront.service';
 import { Address, Order, StoreSettings } from '../../../core/models/commerce.models';
 import { ApiErrorService } from '../../../core/services/api-error.service';
+import { NotificationService } from '../../../core/services/notification.service';
 
-@Component({ selector: 'app-checkout', imports: [ReactiveFormsModule, RouterLink], templateUrl: './checkout.html', styleUrls: ['./checkout.scss', './checkout-api.scss'], changeDetection: ChangeDetectionStrategy.OnPush })
+import { ImageFallback } from '../../../shared/directives/image-fallback';
+
+@Component({
+  selector: 'app-checkout',
+  imports: [ImageFallback, ReactiveFormsModule, RouterLink],
+  templateUrl: './checkout.html',
+  styleUrls: ['./checkout.scss', './checkout-api.scss'],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
 export class Checkout {
   private readonly fb = inject(FormBuilder);
   private readonly destroyRef = inject(DestroyRef);
@@ -18,6 +27,7 @@ export class Checkout {
   readonly cart = inject(CartService);
   readonly authState = inject(AuthStateService);
   readonly apiError = inject(ApiErrorService);
+  private readonly notifications = inject(NotificationService);
   readonly settings = signal<StoreSettings | null>(null);
   readonly addresses = signal<Address[]>([]);
   readonly submitting = signal(false);
@@ -36,15 +46,21 @@ export class Checkout {
   });
 
   constructor() {
-    this.storefrontApi.getSettings().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: (settings) => this.settings.set(settings),
-      error: () => undefined,
-    });
-    if (this.authState.isAuthenticated()) {
-      this.customerApi.getAddresses().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-        next: (addresses) => this.addresses.set(addresses),
+    this.storefrontApi
+      .getSettings()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (settings) => this.settings.set(settings),
         error: () => undefined,
       });
+    if (this.authState.isAuthenticated()) {
+      this.customerApi
+        .getAddresses()
+        .pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe({
+          next: (addresses) => this.addresses.set(addresses),
+          error: () => undefined,
+        });
     }
   }
 
@@ -54,35 +70,61 @@ export class Checkout {
     return settings.deliveryCharge;
   }
 
-  total(): number { return this.cart.subtotal() + this.deliveryCost(); }
+  total(): number {
+    return this.cart.subtotal() + this.deliveryCost();
+  }
 
   applyAddress(id: string): void {
     const address = this.addresses().find((item) => String(item.id) === id);
     if (address) this.form.patchValue({ ...address, email: address.email ?? '' });
   }
 
+  applyAddressFromEvent(event: Event): void {
+    if (event.target instanceof HTMLSelectElement) this.applyAddress(event.target.value);
+  }
+
   submit(): void {
-    if (this.form.invalid || !this.cart.items().length) { this.form.markAllAsTouched(); return; }
+    if (this.submitting() || this.cart.loading() || this.orderRequest()) return;
+    if (this.form.invalid || !this.cart.items().length) {
+      this.form.markAllAsTouched();
+      return;
+    }
     this.submitError.set(null);
     this.submitting.set(true);
     const popup = window.open('about:blank', '_blank');
-    this.customerApi.createOrder(this.form.getRawValue(), this.cart.items()).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: (order) => {
-        this.orderRequest.set(order);
-        if (popup) popup.location.href = order.whatsappUrl;
-        else this.whatsappUrl.set(order.whatsappUrl);
-        this.submitting.set(false);
-        this.cart.clear().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-          error: () => this.submitError.set('Your order request was created, but your bag could not be synchronized. Refresh your bag before placing another order.'),
-        });
-      },
-      error: () => {
-        popup?.close();
-        this.submitError.set(this.apiError.message() ?? 'We could not prepare your order. Please try again.');
-        this.submitting.set(false);
-      },
-    });
+    if (popup) popup.opener = null;
+    this.customerApi
+      .createOrder(this.form.getRawValue(), this.cart.items())
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (order) => {
+          this.orderRequest.set(order);
+          this.notifications.success('Order request prepared. Continue in WhatsApp to send it.');
+          if (popup) popup.location.href = order.whatsappUrl;
+          this.whatsappUrl.set(order.whatsappUrl);
+          this.submitting.set(false);
+          this.cart
+            .clear()
+            .pipe(takeUntilDestroyed(this.destroyRef))
+            .subscribe({
+              error: () =>
+                this.submitError.set(
+                  'Your order request was created, but your bag could not be synchronized. Refresh your bag before placing another order.',
+                ),
+            });
+        },
+        error: () => {
+          popup?.close();
+          this.submitError.set(
+            this.apiError.message() ?? 'We could not prepare your order. Please try again.',
+          );
+          this.submitting.set(false);
+        },
+      });
   }
 
-  fieldInvalid(name: keyof typeof this.form.controls): boolean { const control = this.form.controls[name]; return control.invalid && (control.touched || control.dirty); }
+  fieldInvalid(name: keyof typeof this.form.controls): boolean {
+    const control = this.form.controls[name];
+    return control.invalid && (control.touched || control.dirty);
+  }
 }

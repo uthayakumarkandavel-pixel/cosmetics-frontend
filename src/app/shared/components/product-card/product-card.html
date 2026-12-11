@@ -1,21 +1,49 @@
 <article class="product-card">
-  <a class="product-card__image" [routerLink]="['/products', product().slug]" [attr.aria-label]="'View ' + product().name">
-    @if (product().badge) { <span class="product-card__badge">{{ product().badge }}</span> }
-    @if (discount(product()) > 0) { <span class="product-card__discount">-{{ discount(product()) }}%</span> }
-    <img [src]="product().image" [alt]="product().name" loading="lazy" width="420" height="420">
+  <a
+    class="product-card__image"
+    [routerLink]="['/products', product().slug]"
+    [attr.aria-label]="'View ' + product().name"
+  >
+    @if (product().badge) { <span class="product-card__badge">{{ product().badge }}</span> } @if
+    (discount(product()) > 0) {
+    <span class="product-card__discount">-{{ discount(product()) }}%</span> }
+    <img
+      [appImageFallback]="product().image"
+      [alt]="product().name"
+      loading="lazy"
+      width="420"
+      height="420"
+    />
   </a>
   <div class="product-card__body">
     <p class="product-card__category">{{ product().category }}</p>
     <h3><a [routerLink]="['/products', product().slug]">{{ product().name }}</a></h3>
-    <div class="product-card__rating" [attr.aria-label]="product().rating + ' out of 5 stars'">
-      <span aria-hidden="true">★</span> {{ product().rating }} <small>({{ product().reviewCount }})</small>
+    @if (product().reviewCount > 0) {
+    <div
+      class="product-card__rating"
+      [attr.aria-label]="'Rated ' + product().rating + ' out of 5 based on ' + product().reviewCount + ' reviews'"
+    >
+      <svg lucideStar aria-hidden="true" size="14"></svg><span>{{ product().rating }}</span
+      ><small>({{ product().reviewCount }})</small>
     </div>
+    }
     <div class="product-card__price">
       <strong>₹{{ product().price }}</strong>
-      @if (product().originalPrice) { <s>₹{{ product().originalPrice }}</s> }
+      @if (discount(product()) > 0) { <s>₹{{ product().originalPrice }}</s> }
     </div>
-    <button type="button" class="product-card__action" (click)="addToBag()" [disabled]="product().stock === 0">
-      {{ product().stock === 0 ? 'Out of stock' : 'Add to bag' }}
+    @if (available() && !singleVariant()) {
+    <a class="product-card__action" [routerLink]="['/products', product().slug]">
+      Choose variant
+    </a>
+    } @else {
+    <button
+      type="button"
+      class="product-card__action"
+      (click)="addToBag()"
+      [disabled]="!available() || cart.loading()"
+    >
+      {{ available() ? 'Add to bag' : 'Out of stock' }}
     </button>
+    }
   </div>
 </article>

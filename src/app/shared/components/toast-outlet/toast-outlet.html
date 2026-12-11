@@ -1,0 +1,27 @@
+<div
+  class="toast-outlet"
+  [attr.aria-live]="notifications.current()?.type === 'error' ? 'assertive' : 'polite'"
+  aria-atomic="true"
+>
+  @if (notifications.current(); as toast) {
+  <section
+    class="toast"
+    [class.toast--success]="toast.type === 'success'"
+    [class.toast--error]="toast.type === 'error'"
+    [class.toast--warning]="toast.type === 'warning'"
+    [class.toast--info]="toast.type === 'info'"
+    [attr.role]="toast.type === 'error' ? 'alert' : 'status'"
+    [attr.data-toast-id]="toast.id"
+  >
+    @switch (toast.type) { @case ('success') {
+    <svg lucideCircleCheck aria-hidden="true" size="20"></svg> } @case ('error') {
+    <svg lucideCircleX aria-hidden="true" size="20"></svg> } @case ('warning') {
+    <svg lucideTriangle aria-hidden="true" size="20"></svg> } @default {
+    <svg lucideInfo aria-hidden="true" size="20"></svg> } }
+    <span>{{ toast.message }}</span>
+    <button type="button" aria-label="Dismiss notification" (click)="notifications.dismiss()">
+      <svg lucideX aria-hidden="true" size="18"></svg>
+    </button>
+  </section>
+  }
+</div>

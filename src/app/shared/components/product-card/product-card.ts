@@ -1,11 +1,14 @@
-import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { LucideStar } from '@lucide/angular';
 import { CartService } from '../../../core/services/cart.service';
 import { Product } from '../../../core/models/commerce.models';
 
+import { ImageFallback } from '../../directives/image-fallback';
+
 @Component({
   selector: 'app-product-card',
-  imports: [RouterLink],
+  imports: [ImageFallback, RouterLink, LucideStar],
   templateUrl: './product-card.html',
   styleUrl: './product-card.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -13,11 +16,20 @@ import { Product } from '../../../core/models/commerce.models';
 export class ProductCard {
   readonly product = input.required<Product>();
   readonly cart = inject(CartService);
+  readonly singleVariant = computed(() => {
+    const variants = this.product().variants;
+    return variants.length === 1 && variants[0].available ? variants[0] : undefined;
+  });
+  readonly available = computed(
+    () => this.product().stock > 0 && this.product().variants.some((variant) => variant.available),
+  );
 
   addToBag(): void {
     const product = this.product();
-    const variant = product.variants.find((item) => item.available);
-    if (variant) this.cart.add(product, variant).subscribe({ error: () => undefined });
+    const variant = this.singleVariant();
+    if (variant && this.available() && !this.cart.loading()) {
+      this.cart.add(product, variant).subscribe({ error: () => undefined });
+    }
   }
 
   discount(product: Product): number {

@@ -1,24 +1,136 @@
 <section class="detail container">
-  @if (loading()) { <p class="not-found" role="status">Loading product…</p> }
-  @else if (product(); as item) {
-    <div class="detail__gallery">
-      <div class="detail__main-image"><img [src]="item.gallery[activeImage()] || item.image" [alt]="item.name" fetchpriority="high" width="700" height="700"></div>
-      <div class="detail__thumbs">@for (image of item.gallery; track image; let index = $index) {<button type="button" [class.active]="activeImage() === index" (click)="activeImage.set(index)" [attr.aria-label]="'View image ' + (index + 1)"><img [src]="image" [alt]="" width="100" height="100"></button>}</div>
+  @if (loading()) {
+  <p class="not-found" role="status">Loading product…</p>
+  } @else if (product(); as item) {
+  <div class="detail__gallery">
+    <div class="detail__main-image">
+      <img
+        [appImageFallback]="item.gallery[activeImage()] || item.image"
+        [alt]="item.name"
+        fetchpriority="high"
+        width="700"
+        height="700"
+      />
     </div>
-    <div class="detail__info">
-      <a class="detail__back" routerLink="/products">← All products</a>
-      <p class="detail__category">{{ item.category }} / {{ item.subcategory }}</p>
-      @if (item.badge) {<span class="detail__badge">{{ item.badge }}</span>}
-      <h1>{{ item.name }}</h1>
-      <div class="detail__rating"><span aria-hidden="true">★★★★★</span> {{ item.rating }} <small>{{ item.reviewCount }} reviews</small></div>
-      <div class="detail__price"><strong>₹{{ item.price }}</strong>@if (item.originalPrice) {<s>₹{{ item.originalPrice }}</s><b>Save ₹{{ item.originalPrice - item.price }}</b>}</div>
-      <p class="detail__description">{{ item.description }}</p>
-      @if (item.variants.length) {<fieldset class="variants"><legend>Choose variant: <strong>{{ selectedVariant()?.label }}</strong></legend><div>@for (variant of item.variants; track variant.id) {<button type="button" [class.active]="selectedVariant()?.id === variant.id" [disabled]="!variant.available" (click)="selectVariant(variant)">{{ variant.label }}</button>}</div></fieldset>}
-      <div class="detail__purchase"><div class="quantity"><button type="button" (click)="changeQuantity(-1)" [disabled]="quantity() === 1" aria-label="Decrease quantity">−</button><span>{{ quantity() }}</span><button type="button" (click)="changeQuantity(1)" [disabled]="quantity() === item.stock" aria-label="Increase quantity">+</button></div><button type="button" class="add-button" (click)="addToCart()" [disabled]="item.stock === 0 || !selectedVariant()">Add to bag</button></div>
-      <button type="button" class="buy-button" (click)="addToCart(true)" [disabled]="item.stock === 0 || !selectedVariant()">Buy now</button>
-      <p class="stock" [class.stock--low]="item.stock < 10">{{ item.stock > 10 ? 'In stock' : 'Only ' + item.stock + ' left' }}</p>
-      <div class="accordion"><details open><summary>Product details</summary><p>{{ item.description }}</p></details><details><summary>Ingredients</summary><p>{{ item.ingredients || 'Details will be available after final formulation approval.' }}</p></details><details><summary>How to use</summary><p>{{ item.usage || 'Use as part of your regular beauty routine.' }}</p></details></div>
+    <div class="detail__thumbs">
+      @for (image of item.gallery; track image; let index = $index) {<button
+        type="button"
+        [class.active]="activeImage() === index"
+        (click)="activeImage.set(index)"
+        [attr.aria-label]="'View image ' + (index + 1)"
+        [attr.aria-pressed]="activeImage() === index"
+      >
+        <img [appImageFallback]="image" [alt]="" width="100" height="100" /></button
+      >}
     </div>
-  } @else {<div class="not-found"><h1>Product not found</h1><a routerLink="/products">Browse collection</a></div>}
+  </div>
+  <div class="detail__info">
+    <a class="detail__back" routerLink="/products"
+      ><svg lucideArrowLeft aria-hidden="true" size="16"></svg> All products</a
+    >
+    <p class="detail__category">{{ item.category }} / {{ item.subcategory }}</p>
+    @if (item.badge) {<span class="detail__badge">{{ item.badge }}</span>}
+    <h1>{{ item.name }}</h1>
+    @if (item.reviewCount > 0) {
+    <div class="detail__rating">
+      <svg lucideStar aria-hidden="true" size="15"></svg><span>{{ item.rating }}</span
+      ><small>{{ item.reviewCount }} reviews</small>
+    </div>
+    }
+    <div class="detail__price">
+      <strong>₹{{ item.price }}</strong>@if (item.originalPrice) {<s>₹{{ item.originalPrice }}</s
+      ><b>Save ₹{{ item.originalPrice - item.price }}</b>}
+    </div>
+    <p class="detail__description">{{ item.description }}</p>
+    @if (item.variants.length) {
+    <fieldset class="variants">
+      <legend>Choose a variant</legend>
+      <div>
+        @for (variant of item.variants; track variant.id) {<button
+          type="button"
+          [class.active]="selectedVariant()?.id === variant.id"
+          [attr.aria-pressed]="selectedVariant()?.id === variant.id"
+          [disabled]="!variant.available"
+          (click)="selectVariant(variant)"
+        >
+          {{ variant.label }}</button
+        >}
+      </div>
+    </fieldset>
+    }
+    <div class="detail__purchase">
+      <div class="quantity">
+        <button
+          type="button"
+          (click)="changeQuantity(-1)"
+          [disabled]="quantity() === 1"
+          aria-label="Decrease quantity"
+        >
+          <svg lucideMinus aria-hidden="true" size="16"></svg></button
+        ><span>{{ quantity() }}</span
+        ><button
+          type="button"
+          (click)="changeQuantity(1)"
+          [disabled]="quantity() === item.stock"
+          aria-label="Increase quantity"
+        >
+          <svg lucidePlus aria-hidden="true" size="16"></svg>
+        </button>
+      </div>
+      <button
+        type="button"
+        class="add-button"
+        (click)="addToCart()"
+        [disabled]="item.stock === 0 || !selectedVariant() || cart.loading()"
+      >
+        Add to bag
+      </button>
+    </div>
+    <button
+      type="button"
+      class="buy-button"
+      (click)="addToCart(true)"
+      [disabled]="item.stock === 0 || !selectedVariant() || cart.loading()"
+    >
+      Buy now
+    </button>
+    <p class="stock" [class.stock--low]="item.stock > 0 && item.stock < 10">
+      {{ item.stock === 0 ? 'Out of stock' : item.stock < 10 ? 'Only ' + item.stock + ' left' : 'In
+      stock' }}
+    </p>
+    <div class="accordion">
+      <details open>
+        <summary>Product details</summary>
+        <p>{{ item.description }}</p>
+      </details>
+      @if(item.ingredients){
+      <details>
+        <summary>Ingredients</summary>
+        <p>{{ item.ingredients }}</p>
+      </details>
+      }@if(item.usage){
+      <details>
+        <summary>How to use</summary>
+        <p>{{ item.usage }}</p>
+      </details>
+      }
+    </div>
+  </div>
+  } @else {
+  <div class="not-found">
+    <h1>{{ loadFailed() ? 'This product could not be loaded' : 'Product not found' }}</h1>
+    <a routerLink="/products">Browse collection</a>
+  </div>
+  }
 </section>
-@if (related().length) {<section class="related container"><div><p>YOU MAY ALSO LIKE</p><h2>Complete your routine</h2></div><div class="product-grid">@for (product of related(); track product.id) {<app-product-card [product]="product" />}</div></section>}
+@if (related().length) {
+<section class="related container">
+  <div>
+    <p>YOU MAY ALSO LIKE</p>
+    <h2>Complete your routine</h2>
+  </div>
+  <div class="product-grid">
+    @for (product of related(); track product.id) {<app-product-card [product]="product" />}
+  </div>
+</section>
+}

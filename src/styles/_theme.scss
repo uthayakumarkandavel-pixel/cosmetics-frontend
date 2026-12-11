@@ -1,0 +1,65 @@
+$ink: #351e2a;
+$blush: #fce9f1;
+$white: #ffffff;
+$pink: #f5bfd3;
+$pink-action: #a82b59;
+$pink-hover: #861f45;
+$light-pink: #fdf0f5;
+$body-font: Roboto, Arial, sans-serif;
+$radius-small: 6px;
+$radius-card: 12px;
+$radius-pill: 999px;
+$content-width: 1380px;
+$tablet: 768px;
+$laptop: 1024px;
+$narrow-phone: 390px;
+$space-unit: 4px;
+
+$tokens: (
+  color-brand-950: $ink,
+  color-brand-800: #4d3140,
+  color-brand-600: #624452,
+  color-header: $blush,
+  color-chrome-border: #d6a4b8,
+  color-chrome-muted: #654753,
+  color-accent: $pink-action,
+  color-accent-hover: $pink-hover,
+  color-accent-bright: $pink,
+  color-accent-soft: $light-pink,
+  color-highlight: #a14d00,
+  color-announcement: $pink,
+  color-on-brand: $white,
+  color-border-strong: #b58499,
+  color-disabled: #5b5b5b,
+  color-background: #fff9fc,
+  color-surface: $white,
+  color-surface-muted: #fdf0f5,
+  color-border: #ebd3df,
+  color-text: $ink,
+  color-text-muted: #654753,
+  color-success: #23633e,
+  color-danger: #a21d42,
+  color-scrim: rgb(0 0 0 / 45%),
+  color-hero: #f7d5e4,
+  color-hero-alt: #fce4ec,
+  font-body: $body-font,
+  font-display: $body-font,
+  space-1: $space-unit,
+  space-2: $space-unit * 2,
+  space-3: $space-unit * 3,
+  space-4: $space-unit * 4,
+  space-6: $space-unit * 6,
+  space-8: $space-unit * 8,
+  space-12: $space-unit * 12,
+  space-16: $space-unit * 16,
+  radius-sm: $radius-small,
+  radius-md: $radius-card,
+  radius-pill: $radius-pill,
+  shadow-card: 0 4px 18px rgb(0 0 0 / 9%),
+  shadow-overlay: 0 16px 40px rgb(0 0 0 / 20%),
+  content-width: $content-width,
+  focus-ring: (
+    0 0 0 2px $white,
+    0 0 0 4px $pink-action,
+  ),
+);

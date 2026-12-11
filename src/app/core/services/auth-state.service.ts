@@ -36,12 +36,20 @@ export class AuthStateService {
   }
 
   private read(key: string): string | null {
-    try { return sessionStorage.getItem(key); } catch { return null; }
+    try {
+      return sessionStorage.getItem(key);
+    } catch {
+      return null;
+    }
   }
 
   private readCustomer(): Customer | null {
     const value = this.read(CUSTOMER_KEY);
     if (!value) return null;
-    try { return JSON.parse(value) as Customer; } catch { return null; }
+    try {
+      return JSON.parse(value) as Customer;
+    } catch {
+      return null;
+    }
   }
 }

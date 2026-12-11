@@ -1,1 +1,10 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 440"><rect width="600" height="440" rx="200" fill="#e8c9bd"/><ellipse cx="300" cy="370" rx="240" ry="25" fill="#cda99c"/><rect x="100" y="150" width="110" height="210" rx="18" fill="#a34c59"/><rect x="120" y="100" width="70" height="60" fill="#382725"/><rect x="245" y="95" width="125" height="265" rx="20" fill="#d9a56f"/><rect x="265" y="45" width="85" height="60" fill="#382725"/><rect x="405" y="235" width="120" height="125" rx="20" fill="#fff5e9"/><rect x="400" y="210" width="130" height="40" rx="5" fill="#a34c59"/><g font-family="serif" font-size="17" fill="white" text-anchor="middle"><text x="155" y="250">VELORA</text><text x="307" y="230">VELORA</text></g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 440">
+  <rect width="600" height="440" rx="200" fill="#e8c9bd" />
+  <ellipse cx="300" cy="370" rx="240" ry="25" fill="#cda99c" />
+  <rect x="100" y="150" width="110" height="210" rx="18" fill="#a34c59" />
+  <rect x="120" y="100" width="70" height="60" fill="#382725" />
+  <rect x="245" y="95" width="125" height="265" rx="20" fill="#d9a56f" />
+  <rect x="265" y="45" width="85" height="60" fill="#382725" />
+  <rect x="405" y="235" width="120" height="125" rx="20" fill="#fff5e9" />
+  <rect x="400" y="210" width="130" height="40" rx="5" fill="#a34c59" />
+</svg>

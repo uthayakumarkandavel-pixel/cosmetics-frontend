@@ -1,96 +1,154 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
-import { Observable, catchError, finalize, map, tap, throwError } from 'rxjs';
+import {
+  EMPTY,
+  Observable,
+  Subject,
+  catchError,
+  concatMap,
+  defer,
+  finalize,
+  map,
+  tap,
+  throwError,
+} from 'rxjs';
 import { API_BASE_URL } from '../config/api.config';
-import { ApiResponse, CartItem, CartSnapshot, Product, ProductVariant } from '../models/commerce.models';
+import {
+  ApiResponse,
+  CartItem,
+  CartSnapshot,
+  Product,
+  ProductVariant,
+} from '../models/commerce.models';
+import { AuthStateService } from './auth-state.service';
+import { NotificationService } from './notification.service';
 
 @Injectable({ providedIn: 'root' })
 export class CartService {
   private readonly http = inject(HttpClient);
-  private readonly itemsSignal = signal<CartItem[]>([]);
-  private readonly subtotalSignal = signal(0);
-  private readonly loadingSignal = signal(false);
+  private readonly auth = inject(AuthStateService);
+  private readonly notifications = inject(NotificationService);
+  private readonly snapshot = signal<{ token: string | null; cart: CartSnapshot } | null>(null);
+  private readonly currentCart = computed(() => {
+    const snapshot = this.snapshot();
+    return snapshot?.token === this.auth.token() ? snapshot.cart : null;
+  });
+  private readonly pending = signal(0);
   private readonly refreshFailedSignal = signal(false);
+  private readonly requests = new Subject<Observable<unknown>>();
 
-  readonly items = this.itemsSignal.asReadonly();
-  readonly itemCount = computed(() => this.items().reduce((total, item) => total + item.quantity, 0));
-  readonly subtotal = this.subtotalSignal.asReadonly();
-  readonly loading = this.loadingSignal.asReadonly();
+  readonly items = computed<CartItem[]>(() => this.currentCart()?.items ?? []);
+  readonly itemCount = computed(() =>
+    this.items().reduce((total, item) => total + item.quantity, 0),
+  );
+  readonly subtotal = computed(() => this.currentCart()?.subtotal ?? 0);
+  readonly loading = computed(() => this.pending() > 0);
   readonly refreshFailed = this.refreshFailedSignal.asReadonly();
 
   constructor() {
+    this.requests.pipe(concatMap((request) => request)).subscribe();
     this.refresh().subscribe({ error: () => undefined });
   }
 
   refresh(): Observable<CartSnapshot> {
-    this.loadingSignal.set(true);
-    this.refreshFailedSignal.set(false);
-    return this.http.get<ApiResponse<CartSnapshot>>(`${API_BASE_URL}/cart`).pipe(
-      map((response) => response.data),
-      tap((snapshot) => this.applySnapshot(snapshot)),
-      catchError((error: unknown) => {
-        this.refreshFailedSignal.set(true);
-        return throwError(() => error);
-      }),
-      finalize(() => this.loadingSignal.set(false)),
+    return this.enqueue(
+      defer(() => {
+        this.refreshFailedSignal.set(false);
+        return this.http.get<ApiResponse<CartSnapshot>>(`${API_BASE_URL}/cart`).pipe(
+          catchError((error: unknown) => {
+            this.refreshFailedSignal.set(true);
+            return throwError(() => error);
+          }),
+        );
+      }).pipe(map((response) => response.data)),
     );
   }
 
   add(product: Product, variant: ProductVariant, quantity = 1): Observable<CartSnapshot> {
-    if (!variant.available || quantity < 1) return new Observable((subscriber) => subscriber.complete());
-    this.loadingSignal.set(true);
-    return this.http.post<ApiResponse<CartSnapshot>>(`${API_BASE_URL}/cart/items`, {
-      productId: product.id,
-      variantId: variant.id,
-      quantity,
-    }).pipe(
-      map((response) => response.data),
-      tap((snapshot) => this.applySnapshot(snapshot)),
-      finalize(() => this.loadingSignal.set(false)),
+    if (!variant.available || !Number.isInteger(quantity) || quantity < 1)
+      return throwError(() => new RangeError('Select an available variant and a valid quantity.'));
+    return this.mutate(
+      this.http.post<ApiResponse<CartSnapshot>>(`${API_BASE_URL}/cart/items`, {
+        productId: product.id,
+        variantId: variant.id,
+        quantity,
+      }),
+      `${product.name} added to your bag.`,
     );
   }
 
-  changeQuantity(productId: number, variantId: string, quantity: number): void {
-    if (quantity < 1) {
-      this.remove(productId, variantId);
-      return;
-    }
-    this.mutate(this.http.put<ApiResponse<CartSnapshot>>(`${API_BASE_URL}/cart/items/${productId}/${encodeURIComponent(variantId)}`, { quantity }));
+  changeQuantity(productId: number, variantId: string, quantity: number): Observable<CartSnapshot> {
+    if (quantity < 1) return this.remove(productId, variantId);
+    return this.mutate(
+      this.http.put<ApiResponse<CartSnapshot>>(
+        `${API_BASE_URL}/cart/items/${productId}/${encodeURIComponent(variantId)}`,
+        { quantity },
+      ),
+      'Your bag has been updated.',
+    );
   }
 
-  remove(productId: number, variantId: string): void {
-    this.mutate(this.http.delete<ApiResponse<CartSnapshot>>(`${API_BASE_URL}/cart/items/${productId}/${encodeURIComponent(variantId)}`));
+  remove(productId: number, variantId: string): Observable<CartSnapshot> {
+    return this.mutate(
+      this.http.delete<ApiResponse<CartSnapshot>>(
+        `${API_BASE_URL}/cart/items/${productId}/${encodeURIComponent(variantId)}`,
+      ),
+      'Item removed from your bag.',
+    );
   }
 
   clear(): Observable<void> {
-    this.loadingSignal.set(true);
-    return this.http.delete<void>(`${API_BASE_URL}/cart`).pipe(
-      tap(() => this.applySnapshot({ cartId: 0, items: [], itemCount: 0, subtotal: 0 })),
-      finalize(() => this.loadingSignal.set(false)),
-    );
+    return this.enqueue(
+      this.http
+        .delete<void>(`${API_BASE_URL}/cart`)
+        .pipe(map(() => ({ cartId: 0, items: [], itemCount: 0, subtotal: 0 }))),
+    ).pipe(map(() => undefined));
   }
 
   mergeGuestCart(): Observable<CartSnapshot> {
-    this.loadingSignal.set(true);
-    return this.http.post<ApiResponse<CartSnapshot>>(`${API_BASE_URL}/cart/merge`, {}).pipe(
-      map((response) => response.data),
-      tap((snapshot) => this.applySnapshot(snapshot)),
-      finalize(() => this.loadingSignal.set(false)),
-    );
+    return this.mutate(this.http.post<ApiResponse<CartSnapshot>>(`${API_BASE_URL}/cart/merge`, {}));
   }
 
-  private mutate(request: Observable<ApiResponse<CartSnapshot>>): void {
-    this.loadingSignal.set(true);
-    request.pipe(
-      map((response) => response.data),
-      tap((snapshot) => this.applySnapshot(snapshot)),
-      finalize(() => this.loadingSignal.set(false)),
-    ).subscribe({ error: () => undefined });
+  private mutate(
+    request: Observable<ApiResponse<CartSnapshot>>,
+    successMessage?: string,
+  ): Observable<CartSnapshot> {
+    return this.enqueue(request.pipe(map((response) => response.data)), successMessage);
   }
 
-  private applySnapshot(snapshot: CartSnapshot): void {
-    this.itemsSignal.set(snapshot.items);
-    this.subtotalSignal.set(snapshot.subtotal);
-    this.refreshFailedSignal.set(false);
+  private enqueue(
+    request: Observable<CartSnapshot>,
+    successMessage?: string,
+  ): Observable<CartSnapshot> {
+    return new Observable((subscriber) => {
+      const token = this.auth.token();
+      this.pending.update((count) => count + 1);
+
+      // Finish accepted operations in order even if their originating view closes.
+      this.requests.next(
+        defer(() => {
+          if (token !== this.auth.token()) {
+            return throwError(() => new Error('The cart session changed.'));
+          }
+          return request;
+        }).pipe(
+          tap((snapshot) => {
+            if (token !== this.auth.token()) throw new Error('The cart session changed.');
+            this.snapshot.set({ token, cart: snapshot });
+            this.refreshFailedSignal.set(false);
+            if (successMessage) this.notifications.success(successMessage);
+            subscriber.next(snapshot);
+          }),
+          catchError((error: unknown) => {
+            subscriber.error(error);
+            return EMPTY;
+          }),
+          finalize(() => {
+            this.pending.update((count) => count - 1);
+            subscriber.complete();
+          }),
+        ),
+      );
+    });
   }
 }

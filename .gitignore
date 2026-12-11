@@ -2,6 +2,7 @@
 node_modules/
 dist/
 .angular/
+.vscode/
 coverage/
 out-tsc/
 tmp/

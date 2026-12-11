@@ -17,7 +17,7 @@ export interface Product {
   description: string;
   ingredients?: string;
   usage?: string;
-  image: string;
+  image: string | null;
   gallery: string[];
   badge?: string;
   rating: number;
@@ -34,6 +34,15 @@ export interface Category {
   slug: string;
   image: string | null;
   subcategories: string[];
+}
+
+export interface Concern {
+  id: number;
+  name: string;
+  slug: string;
+  image: string | null;
+  description: string | null;
+  productCount: number;
 }
 
 export interface CartItem {
@@ -127,7 +136,9 @@ export interface OrderSummary {
   deliveryCharge: number;
   total: number;
   createdAt: string;
-  items: Array<Pick<OrderItem, 'productName' | 'variantName' | 'unitPrice' | 'quantity' | 'lineTotal'>>;
+  items: Array<
+    Pick<OrderItem, 'productName' | 'variantName' | 'unitPrice' | 'quantity' | 'lineTotal'>
+  >;
 }
 
 export interface HomepageBanner {
@@ -148,6 +159,7 @@ export interface ExternalCatalogue {
 }
 
 export interface StoreSettings {
+  featuredPromotion?: { productSlug: string; image: string } | null;
   announcement: string;
   whatsappNumber: string;
   deliveryCharge: number;

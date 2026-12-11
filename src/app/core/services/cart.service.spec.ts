@@ -26,7 +26,9 @@ describe('CartService', () => {
   };
 
   beforeEach(() => {
-    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting()],
+    });
     http = TestBed.inject(HttpTestingController);
   });
 
@@ -34,14 +36,16 @@ describe('CartService', () => {
 
   function createCart(): CartService {
     const cart = TestBed.inject(CartService);
-    http.expectOne(`${API_BASE_URL}/cart`).flush({ success: true, data: { cartId: 4, items: [], itemCount: 0, subtotal: 0 } });
+    http
+      .expectOne(`${API_BASE_URL}/cart`)
+      .flush({ success: true, data: { cartId: 4, items: [], itemCount: 0, subtotal: 0 } });
     return cart;
   }
 
   it('sends product and variant codes to the backend and applies returned totals', () => {
     const cart = createCart();
     let completed = false;
-    cart.add(product, product.variants[0], 2).subscribe(() => completed = true);
+    cart.add(product, product.variants[0], 2).subscribe(() => (completed = true));
     const request = http.expectOne(`${API_BASE_URL}/cart/items`);
     expect(request.request.method).toBe('POST');
     expect(request.request.body).toEqual({ productId: 21, variantId: '30ml', quantity: 2 });
@@ -68,7 +72,12 @@ describe('CartService', () => {
     cart.refresh().subscribe();
     http.expectOne(`${API_BASE_URL}/cart`).flush({
       success: true,
-      data: { cartId: 4, items: [{ product, variant: product.variants[0], quantity: 1, lineTotal: 110 }], itemCount: 1, subtotal: 110 },
+      data: {
+        cartId: 4,
+        items: [{ product, variant: product.variants[0], quantity: 1, lineTotal: 110 }],
+        itemCount: 1,
+        subtotal: 110,
+      },
     });
     expect(cart.subtotal()).toBe(110);
     expect(cart.items()[0].product.name).toBe('Test Serum');
@@ -76,7 +85,9 @@ describe('CartService', () => {
 
   it('distinguishes an unavailable cart from an empty cart and clears the failure after retry', () => {
     const cart = TestBed.inject(CartService);
-    http.expectOne(`${API_BASE_URL}/cart`).flush({}, { status: 503, statusText: 'Service Unavailable' });
+    http
+      .expectOne(`${API_BASE_URL}/cart`)
+      .flush({}, { status: 503, statusText: 'Service Unavailable' });
     expect(cart.refreshFailed()).toBe(true);
 
     cart.refresh().subscribe();
@@ -87,5 +98,31 @@ describe('CartService', () => {
 
     expect(cart.refreshFailed()).toBe(false);
     expect(cart.items()).toEqual([]);
+  });
+  it('queues overlapping mutations and continues after an API error', () => {
+    const cart = createCart();
+    const itemUrl = `${API_BASE_URL}/cart/items/21/30ml`;
+    let failureStatus: number | undefined;
+
+    cart.changeQuantity(21, '30ml', 2).subscribe({
+      error: (error: { status: number }) => (failureStatus = error.status),
+    });
+    const update = http.expectOne(itemUrl);
+    cart.remove(21, '30ml').subscribe();
+    http.expectNone(itemUrl);
+    expect(cart.loading()).toBe(true);
+
+    update.flush({}, { status: 409, statusText: 'Conflict' });
+    expect(failureStatus).toBe(409);
+    expect(cart.loading()).toBe(true);
+
+    const removal = http.expectOne(itemUrl);
+    expect(removal.request.method).toBe('DELETE');
+    removal.flush({
+      success: true,
+      data: { cartId: 4, items: [], itemCount: 0, subtotal: 0 },
+    });
+    expect(cart.loading()).toBe(false);
+    expect(cart.itemCount()).toBe(0);
   });
 });

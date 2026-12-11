@@ -12,9 +12,7 @@
             "browser": "src/main.ts",
             "index": "src/index.html",
             "tsConfig": "tsconfig.json",
-            "styles": [
-              "src/styles.scss"
-            ],
+            "styles": ["src/styles.scss"],
             "assets": [
               {
                 "glob": "**/*",
@@ -25,7 +23,13 @@
           "configurations": {
             "development": {
               "optimization": false,
-              "sourceMap": true
+              "sourceMap": true,
+              "fileReplacements": [
+                {
+                  "replace": "src/app/core/config/api-default.ts",
+                  "with": "src/app/core/config/api-default.development.ts"
+                }
+              ]
             },
             "production": {
               "budgets": [

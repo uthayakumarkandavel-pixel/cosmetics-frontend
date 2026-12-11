@@ -10,7 +10,12 @@ export class AuthService {
   private readonly http = inject(HttpClient);
   private readonly state = inject(AuthStateService);
 
-  register(payload: { name: string; email: string; phone: string; password: string }): Observable<AuthResult> {
+  register(payload: {
+    name: string;
+    email: string;
+    phone: string;
+    password: string;
+  }): Observable<AuthResult> {
     return this.http.post<ApiResponse<AuthResult>>(`${API_BASE_URL}/auth/register`, payload).pipe(
       map((response) => response.data),
       tap((result) => this.state.setSession(result)),
@@ -24,5 +29,7 @@ export class AuthService {
     );
   }
 
-  logout(): void { this.state.clearSession(); }
+  logout(): void {
+    this.state.clearSession();
+  }
 }
