@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CartService } from '../../../core/services/cart.service';
 import { AuthStateService } from '../../../core/services/auth-state.service';
@@ -22,6 +22,7 @@ import { ImageFallback } from '../../../shared/directives/image-fallback';
 export class Checkout {
   private readonly fb = inject(FormBuilder);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly router = inject(Router);
   private readonly customerApi = inject(CustomerService);
   private readonly storefrontApi = inject(StorefrontService);
   readonly cart = inject(CartService);
@@ -54,6 +55,12 @@ export class Checkout {
         error: () => undefined,
       });
     if (this.authState.isAuthenticated()) {
+      const customer = this.authState.customer();
+      this.form.patchValue({
+        fullName: customer?.name ?? '',
+        email: customer?.email ?? '',
+        phone: customer?.phone ?? '',
+      });
       this.customerApi
         .getAddresses()
         .pipe(takeUntilDestroyed(this.destroyRef))
@@ -85,6 +92,10 @@ export class Checkout {
 
   submit(): void {
     if (this.submitting() || this.cart.loading() || this.orderRequest()) return;
+    if (!this.authState.isAuthenticated()) {
+      void this.router.navigate(['/account'], { queryParams: { continue: 'checkout' } });
+      return;
+    }
     if (this.form.invalid || !this.cart.items().length) {
       this.form.markAllAsTouched();
       return;

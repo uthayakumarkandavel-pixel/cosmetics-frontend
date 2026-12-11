@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, input } from '@an
 import { RouterLink } from '@angular/router';
 import { LucideStar } from '@lucide/angular';
 import { CartService } from '../../../core/services/cart.service';
+import { AuthStateService } from '../../../core/services/auth-state.service';
 import { Product } from '../../../core/models/commerce.models';
 
 import { ImageFallback } from '../../directives/image-fallback';
@@ -16,6 +17,7 @@ import { ImageFallback } from '../../directives/image-fallback';
 export class ProductCard {
   readonly product = input.required<Product>();
   readonly cart = inject(CartService);
+  readonly authState = inject(AuthStateService);
   readonly singleVariant = computed(() => {
     const variants = this.product().variants;
     return variants.length === 1 && variants[0].available ? variants[0] : undefined;
@@ -27,7 +29,7 @@ export class ProductCard {
   addToBag(): void {
     const product = this.product();
     const variant = this.singleVariant();
-    if (variant && this.available() && !this.cart.loading()) {
+    if (this.authState.isAuthenticated() && variant && this.available() && !this.cart.loading()) {
       this.cart.add(product, variant).subscribe({ error: () => undefined });
     }
   }

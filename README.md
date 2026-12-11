@@ -34,6 +34,8 @@ The production output is in `dist/shop/browser`. The repository has no lint scri
 
 Catalogue data, banners, external catalogue links, delivery settings, and cart totals come from the API. Customers choose a variant when a product has multiple options. The backend validates stock and prices before creating an order. Checkout prepares an order request and opens WhatsApp for manual follow-up.
 
-Guests can browse, manage a bag, and use checkout. The account page shows login and registration before authentication. Saved addresses and order history require server-side authorization. The frontend stores the bearer token and customer summary in per-tab `sessionStorage` and removes them at sign-out or when the current session receives an unauthorized response. Passwords are sent with authentication requests and are never written to browser storage. A separate opaque guest-cart key preserves the bag for returning guests. Use HTTPS in production.
+Guests can browse and manage a bag. Checkout requires a customer account. Registration and login transfer the guest bag before continuing to checkout.
+
+The frontend keeps the short-lived access token in memory and restores customer sessions through the API's persistent, HTTP-only refresh cookie. Deploy the frontend and API on the same site over HTTPS, preferably with a same-origin `/api` proxy. Run the backend database migration before deploying the authentication changes. The opaque guest-cart key is separate from authentication and is stored in per-tab `sessionStorage`.
 
 See [PROJECT_STATUS.md](PROJECT_STATUS.md) for verification and the assets required for launch.

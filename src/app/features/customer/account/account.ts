@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, inject, linkedSignal, signal } from '@angular/core';
 import {
   AbstractControl,
   FormBuilder,
@@ -8,8 +8,9 @@ import {
   Validators,
 } from '@angular/forms';
 import { DatePipe } from '@angular/common';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { finalize } from 'rxjs';
+import { ActivatedRoute, Router } from '@angular/router';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { finalize, map } from 'rxjs';
 import { LucideEye, LucideEyeOff } from '@lucide/angular';
 import { Address, OrderSummary } from '../../../core/models/commerce.models';
 import { ApiErrorService } from '../../../core/services/api-error.service';
@@ -33,9 +34,20 @@ export class Account {
   private readonly customerApi = inject(CustomerService);
   private readonly cart = inject(CartService);
   private readonly notifications = inject(NotificationService);
+  private readonly router = inject(Router);
+  readonly continuesToCheckout = toSignal(
+    inject(ActivatedRoute).queryParamMap.pipe(map((params) => params.get('continue') === 'checkout')),
+    { initialValue: false },
+  );
+  readonly returnProduct = toSignal(
+    inject(ActivatedRoute).queryParamMap.pipe(map((params) => params.get('product'))),
+    { initialValue: null },
+  );
   readonly authState = inject(AuthStateService);
   readonly apiError = inject(ApiErrorService);
-  readonly mode = signal<'login' | 'register'>('login');
+  readonly mode = linkedSignal<'login' | 'register'>(() =>
+    this.continuesToCheckout() || this.returnProduct() ? 'register' : 'login',
+  );
   readonly showPassword = signal(false);
   readonly showConfirmPassword = signal(false);
   readonly notice = signal('');
@@ -43,6 +55,8 @@ export class Account {
   readonly orders = signal<OrderSummary[]>([]);
   readonly editingAddressId = signal<number | null>(null);
   readonly accountLoading = signal(false);
+  readonly cartMergeFailed = signal(false);
+  readonly profileSaving = signal(false);
   readonly addressSaving = signal(false);
   readonly addressActionId = signal<number | null>(null);
 
@@ -60,14 +74,20 @@ export class Account {
   });
   readonly registerForm = this.fb.nonNullable.group(
     {
-      name: ['', [Validators.required, Validators.minLength(2)]],
-      email: ['', [Validators.required, Validators.email]],
+      name: ['', [Validators.required, Validators.minLength(2), Validators.maxLength(120)]],
+      email: ['', [Validators.required, Validators.email, Validators.maxLength(180)]],
       phone: ['', [Validators.required, Validators.pattern(/^[6-9]\d{9}$/)]],
       password: ['', [Validators.required, Validators.minLength(8)]],
       confirmPassword: ['', Validators.required],
     },
     { validators: this.passwordMatchValidator },
   );
+  readonly profileForm = this.fb.nonNullable.group({
+    name: ['', [Validators.required, Validators.minLength(2), Validators.maxLength(120)]],
+    email: ['', [Validators.email, Validators.maxLength(180)]],
+    phone: ['', [Validators.pattern(/^[6-9]\d{9}$/)]],
+    currentPassword: [''],
+  });
   readonly addressForm = this.fb.nonNullable.group({
     fullName: ['', [Validators.required, Validators.minLength(2)]],
     phone: ['', [Validators.required, Validators.pattern(/^[6-9]\d{9}$/)]],
@@ -80,7 +100,11 @@ export class Account {
   });
 
   constructor() {
-    if (this.authState.isAuthenticated()) this.loadAccountData();
+    if (this.authState.isAuthenticated()) {
+      this.initProfileForm();
+      this.loadAccountData();
+      if (this.continuesToCheckout() || this.returnProduct()) this.continueCheckout();
+    }
   }
 
   setMode(mode: 'login' | 'register'): void {
@@ -88,6 +112,7 @@ export class Account {
     this.notice.set('');
   }
   login(): void {
+    if (this.accountLoading()) return;
     this.loginForm.markAllAsTouched();
     if (!this.loginForm.valid) return;
     this.accountLoading.set(true);
@@ -105,6 +130,7 @@ export class Account {
   }
 
   register(): void {
+    if (this.accountLoading()) return;
     this.registerForm.markAllAsTouched();
     if (!this.registerForm.valid) return;
     const { name, email, phone, password } = this.registerForm.getRawValue();
@@ -124,12 +150,61 @@ export class Account {
   }
 
   logout(): void {
-    this.auth.logout();
-    this.setMode('login');
-    this.addresses.set([]);
-    this.orders.set([]);
-    this.notifications.info('You are signed out.');
-    this.cart.refresh().subscribe({ error: () => undefined });
+    this.notice.set('');
+    this.accountLoading.set(true);
+    this.auth.logout().pipe(
+      takeUntilDestroyed(this.destroyRef),
+      finalize(() => this.accountLoading.set(false)),
+    ).subscribe({
+      next: () => {
+        this.setMode('login');
+        this.profileForm.reset();
+        this.addresses.set([]);
+        this.orders.set([]);
+        this.cartMergeFailed.set(false);
+        this.notifications.info('You are signed out.');
+        this.cart.refresh().subscribe({ error: () => undefined });
+      },
+      error: () => this.notice.set('Could not sign out. Check your connection and try again.'),
+    });
+  }
+
+  saveProfile(): void {
+    this.profileForm.markAllAsTouched();
+    const customer = this.authState.customer();
+    if (!customer || this.profileForm.invalid || this.profileSaving()) return;
+    const { name, email, phone, currentPassword } = this.profileForm.getRawValue();
+    const changedEmail = email.trim() !== (customer.email ?? '');
+    const changedPhone = phone.trim() !== (customer.phone ?? '');
+    if ((changedEmail || changedPhone) && !currentPassword) {
+      this.notice.set('Enter your current password to change your email or mobile number.');
+      return;
+    }
+    if ((changedEmail && !email.trim()) || (changedPhone && !phone.trim())) {
+      this.notice.set('Enter a valid email address and mobile number.');
+      return;
+    }
+    this.notice.set('');
+    this.profileSaving.set(true);
+    this.customerApi.updateProfile({
+      name: name.trim(),
+      ...(changedEmail && { email: email.trim() }),
+      ...(changedPhone && { phone: phone.trim() }),
+      ...((changedEmail || changedPhone) && { currentPassword }),
+    }).pipe(
+      takeUntilDestroyed(this.destroyRef),
+      finalize(() => {
+        this.profileForm.controls.currentPassword.reset();
+        this.profileSaving.set(false);
+      }),
+    ).subscribe({
+      next: (user) => {
+        this.authState.updateCustomer(user);
+        this.initProfileForm();
+        this.notifications.success('Profile updated.');
+      },
+      error: () => this.notice.set(this.apiError.message() ?? 'Could not update your profile.'),
+    });
   }
 
   saveAddress(): void {
@@ -196,29 +271,68 @@ export class Account {
     this.showConfirmPassword.set(false);
     this.notice.set('');
     this.notifications.success(message);
-    this.accountLoading.set(false);
-    this.cart.mergeGuestCart().subscribe({ error: () => undefined });
-    this.loadAccountData();
+    this.initProfileForm();
+    if (!this.continuesToCheckout()) this.loadAccountData();
+    this.continueCheckout();
+  }
+
+  continueCheckout(): void {
+    this.cartMergeFailed.set(false);
+    this.notice.set('');
+    this.accountLoading.set(true);
+    this.cart.mergeGuestCart().pipe(
+      takeUntilDestroyed(this.destroyRef),
+      finalize(() => this.accountLoading.set(false)),
+    ).subscribe({
+      next: () => {
+        if (this.continuesToCheckout()) void this.router.navigate(['/checkout']);
+        else if (this.returnProduct()) void this.router.navigate(['/products', this.returnProduct()]);
+      },
+      error: () => {
+        this.cartMergeFailed.set(true);
+        this.notice.set(this.apiError.message() ?? 'Could not transfer your bag. Try again.');
+      },
+    });
+  }
+
+  private initProfileForm(): void {
+    const customer = this.authState.customer();
+    if (customer) this.profileForm.reset({
+      name: customer.name,
+      email: customer.email ?? '',
+      phone: customer.phone ?? '',
+      currentPassword: '',
+    });
   }
 
   private loadAccountData(): void {
     this.loadAddresses();
+    const version = this.authState.sessionVersion();
     this.customerApi
       .getOrderHistory()
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (orders) => this.orders.set(orders),
-        error: () => this.orders.set([]),
+        next: (orders) => {
+          if (version === this.authState.sessionVersion()) this.orders.set(orders);
+        },
+        error: () => {
+          if (version === this.authState.sessionVersion()) this.orders.set([]);
+        },
       });
   }
 
   private loadAddresses(): void {
+    const version = this.authState.sessionVersion();
     this.customerApi
       .getAddresses()
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (addresses) => this.addresses.set(addresses),
-        error: () => this.addresses.set([]),
+        next: (addresses) => {
+          if (version === this.authState.sessionVersion()) this.addresses.set(addresses);
+        },
+        error: () => {
+          if (version === this.authState.sessionVersion()) this.addresses.set([]);
+        },
       });
   }
 

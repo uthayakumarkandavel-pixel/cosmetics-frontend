@@ -28,10 +28,10 @@ export class CartService {
   private readonly http = inject(HttpClient);
   private readonly auth = inject(AuthStateService);
   private readonly notifications = inject(NotificationService);
-  private readonly snapshot = signal<{ token: string | null; cart: CartSnapshot } | null>(null);
+  private readonly snapshot = signal<{ version: number; cart: CartSnapshot } | null>(null);
   private readonly currentCart = computed(() => {
     const snapshot = this.snapshot();
-    return snapshot?.token === this.auth.token() ? snapshot.cart : null;
+    return snapshot?.version === this.auth.sessionVersion() ? snapshot.cart : null;
   });
   private readonly pending = signal(0);
   private readonly refreshFailedSignal = signal(false);
@@ -47,7 +47,13 @@ export class CartService {
 
   constructor() {
     this.requests.pipe(concatMap((request) => request)).subscribe();
-    this.refresh().subscribe({ error: () => undefined });
+    if (this.auth.isAuthenticated()) {
+      this.mergeGuestCart().subscribe({
+        error: () => this.refresh().subscribe({ error: () => undefined }),
+      });
+    } else {
+      this.refresh().subscribe({ error: () => undefined });
+    }
   }
 
   refresh(): Observable<CartSnapshot> {
@@ -121,20 +127,20 @@ export class CartService {
     successMessage?: string,
   ): Observable<CartSnapshot> {
     return new Observable((subscriber) => {
-      const token = this.auth.token();
+      const version = this.auth.sessionVersion();
       this.pending.update((count) => count + 1);
 
       // Finish accepted operations in order even if their originating view closes.
       this.requests.next(
         defer(() => {
-          if (token !== this.auth.token()) {
+          if (version !== this.auth.sessionVersion()) {
             return throwError(() => new Error('The cart session changed.'));
           }
           return request;
         }).pipe(
           tap((snapshot) => {
-            if (token !== this.auth.token()) throw new Error('The cart session changed.');
-            this.snapshot.set({ token, cart: snapshot });
+            if (version !== this.auth.sessionVersion()) throw new Error('The cart session changed.');
+            this.snapshot.set({ version, cart: snapshot });
             this.refreshFailedSignal.set(false);
             if (successMessage) this.notifications.success(successMessage);
             subscriber.next(snapshot);

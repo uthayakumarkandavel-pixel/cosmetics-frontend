@@ -31,7 +31,11 @@
       <strong>₹{{ product().price }}</strong>
       @if (discount(product()) > 0) { <s>₹{{ product().originalPrice }}</s> }
     </div>
-    @if (available() && !singleVariant()) {
+    @if (available() && !authState.isAuthenticated()) {
+    <a class="product-card__action" routerLink="/account" [queryParams]="{ product: product().slug }">
+      Register or sign in
+    </a>
+    } @else if (available() && !singleVariant()) {
     <a class="product-card__action" [routerLink]="['/products', product().slug]">
       Choose variant
     </a>

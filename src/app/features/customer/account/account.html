@@ -6,8 +6,27 @@
         <p>YOUR VELORA ACCOUNT</p>
         <h1>Hello, {{ authState.customer()?.name }}</h1>
       </div>
-      <button type="button" (click)="logout()">Sign out</button>
+      <button type="button" (click)="logout()" [disabled]="accountLoading()">Sign out</button>
     </header>
+    @if (cartMergeFailed()) {
+      <button class="submit" type="button" (click)="continueCheckout()">Retry transferring your bag</button>
+    }
+    @if (authState.customer()?.role === 'customer') {
+      <section class="account__section">
+        <h2>Your profile</h2>
+        <form class="address-form" [formGroup]="profileForm" (ngSubmit)="saveProfile()" novalidate>
+          <div class="address-form__grid">
+            <label>Name<input formControlName="name" autocomplete="name" required /></label>
+            <label>Email<input type="email" formControlName="email" autocomplete="email" /></label>
+            <label>Mobile number<input type="tel" formControlName="phone" autocomplete="tel" /></label>
+            <label>Current password for email or mobile changes
+              <input type="password" formControlName="currentPassword" autocomplete="current-password" />
+            </label>
+          </div>
+          <button class="submit" type="submit" [disabled]="profileSaving() || profileForm.invalid">Save profile</button>
+        </form>
+      </section>
+    }
     <section class="account__section">
       <h2>Order history</h2>
       @if (orders().length) {
@@ -156,7 +175,13 @@
   <div class="account__intro">
     <p>VELORA</p>
     <h1>Welcome to your beauty account</h1>
-    <span>Track orders and keep your beauty essentials close.</span>
+    @if (continuesToCheckout()) {
+      <span>Create an account or sign in to continue with your bag.</span>
+    } @else if (returnProduct()) {
+      <span>Create an account or sign in to continue shopping for this product.</span>
+    } @else {
+      <span>Track orders and keep your beauty essentials close.</span>
+    }
   </div>
   <div class="account__panel">
     <div class="account__tabs">

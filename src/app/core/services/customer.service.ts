@@ -7,6 +7,7 @@ import {
   ApiResponse,
   CartItem,
   CheckoutDetails,
+  Customer,
   Order,
   OrderSummary,
 } from '../models/commerce.models';
@@ -14,6 +15,12 @@ import {
 @Injectable({ providedIn: 'root' })
 export class CustomerService {
   private readonly http = inject(HttpClient);
+
+  updateProfile(profile: { name: string; email?: string; phone?: string; currentPassword?: string }): Observable<Customer> {
+    return this.http
+      .patch<ApiResponse<Customer>>(`${API_BASE_URL}/auth/profile`, profile)
+      .pipe(map((response) => response.data));
+  }
 
   getAddresses(): Observable<Address[]> {
     return this.http

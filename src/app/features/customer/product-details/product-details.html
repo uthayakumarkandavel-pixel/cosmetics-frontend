@@ -42,6 +42,7 @@
       ><b>Save ₹{{ item.originalPrice - item.price }}</b>}
     </div>
     <p class="detail__description">{{ item.description }}</p>
+    @if (authState.isAuthenticated()) {
     @if (item.variants.length) {
     <fieldset class="variants">
       <legend>Choose a variant</legend>
@@ -94,6 +95,11 @@
     >
       Buy now
     </button>
+    } @else if (item.stock > 0 && item.variants.length) {
+      <a class="add-button detail__sign-in" routerLink="/account" [queryParams]="{ product: item.slug }">
+        Register or sign in
+      </a>
+    }
     <p class="stock" [class.stock--low]="item.stock > 0 && item.stock < 10">
       {{ item.stock === 0 ? 'Out of stock' : item.stock < 10 ? 'Only ' + item.stock + ' left' : 'In
       stock' }}

@@ -190,6 +190,10 @@
   opacity: 0.5;
   cursor: not-allowed;
 }
+.detail__sign-in {
+  display: grid;
+  place-items: center;
+}
 .buy-button {
   width: 100%;
   margin-top: 10px;

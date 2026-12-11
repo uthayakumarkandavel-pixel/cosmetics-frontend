@@ -1,4 +1,6 @@
-import { Routes } from '@angular/router';
+import { inject } from '@angular/core';
+import { Router, Routes } from '@angular/router';
+import { AuthStateService } from './core/services/auth-state.service';
 
 export const routes: Routes = [
   {
@@ -28,6 +30,8 @@ export const routes: Routes = [
       },
       {
         path: 'checkout',
+        canActivate: [() => inject(AuthStateService).isAuthenticated() ||
+          inject(Router).createUrlTree(['/account'], { queryParams: { continue: 'checkout' } })],
         loadComponent: () =>
           import('./features/customer/checkout/checkout').then((m) => m.Checkout),
       },

@@ -5,6 +5,7 @@ import { catchError, finalize, map, of, switchMap } from 'rxjs';
 import { LucideArrowLeft, LucideMinus, LucidePlus, LucideStar } from '@lucide/angular';
 import { ProductService } from '../../../core/services/product.service';
 import { CartService } from '../../../core/services/cart.service';
+import { AuthStateService } from '../../../core/services/auth-state.service';
 import { Product, ProductVariant } from '../../../core/models/commerce.models';
 import { ProductCard } from '../../../shared/components/product-card/product-card';
 
@@ -31,6 +32,7 @@ export class ProductDetails {
   private readonly destroyRef = inject(DestroyRef);
   private readonly productService = inject(ProductService);
   readonly cart = inject(CartService);
+  readonly authState = inject(AuthStateService);
   readonly product = signal<Product | undefined>(undefined);
   readonly selectedVariant = signal<ProductVariant | undefined>(undefined);
   readonly quantity = signal(1);
@@ -79,10 +81,11 @@ export class ProductDetails {
   }
 
   selectVariant(variant: ProductVariant): void {
-    if (variant.available) this.selectedVariant.set(variant);
+    if (this.authState.isAuthenticated() && variant.available) this.selectedVariant.set(variant);
   }
 
   changeQuantity(amount: number): void {
+    if (!this.authState.isAuthenticated()) return;
     const stock = this.product()?.stock ?? 1;
     this.quantity.update((value) => Math.max(1, Math.min(stock, value + amount)));
   }
@@ -90,7 +93,7 @@ export class ProductDetails {
   addToCart(buyNow = false): void {
     const product = this.product();
     const variant = this.selectedVariant();
-    if (!product?.stock || !variant || this.cart.loading()) return;
+    if (!this.authState.isAuthenticated() || !product?.stock || !variant || this.cart.loading()) return;
     this.cart
       .add(product, variant, this.quantity())
       .pipe(takeUntilDestroyed(this.destroyRef))
